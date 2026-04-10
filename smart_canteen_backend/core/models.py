@@ -61,3 +61,40 @@ class Order(models.Model):
 
     def __str__(self):
         return f"{self.user.name} - {self.total_amount}"
+
+    # ---------------- ORDER MODEL ----------------
+
+class Order(models.Model):
+
+    user = models.ForeignKey(
+        'CustomUser',
+        on_delete=models.CASCADE
+    )
+
+    items = models.TextField()
+
+    total_amount = models.IntegerField()
+
+    status = models.CharField(
+        max_length=20,
+        default="Not Taken"
+    )
+
+    date = models.DateTimeField(
+        default=timezone.now
+    )
+
+    # ── Razorpay Payment Fields ──
+    payment_status = models.CharField(
+        max_length=20,
+        default="pending"
+    )
+
+    razorpay_payment_id = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True
+    )
+
+    def __str__(self):
+        return f"{self.user.name} - {self.total_amount}"

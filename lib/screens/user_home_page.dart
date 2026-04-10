@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'history_page.dart';
 import '../services/api_service.dart';
+import 'payment_service.dart';   // ← ADDED
 import 'dart:async';
 
 class UserHomePage extends StatefulWidget {
@@ -20,7 +21,6 @@ class _UserHomePageState extends State<UserHomePage> {
 
   late Timer timer;
 
-
   @override
   void initState() {
     super.initState();
@@ -32,22 +32,17 @@ class _UserHomePageState extends State<UserHomePage> {
     );
   }
 
-
   @override
   void dispose() {
     timer.cancel();
     super.dispose();
   }
 
-
   void loadMenu() async {
-
     var data = await getProducts();
-
     setState(() {
       menuItems = data;
     });
-
   }
 
   // ---------------- CART ITEMS ----------------
@@ -57,17 +52,13 @@ class _UserHomePageState extends State<UserHomePage> {
     List<Map<String, dynamic>> items = [];
 
     cartQty.forEach((index, qty) {
-
       if (qty > 0) {
-
         items.add({
           "name": menuItems[index]["name"],
           "price": menuItems[index]["price"],
           "qty": qty
         });
-
       }
-
     });
 
     return items;
@@ -76,19 +67,13 @@ class _UserHomePageState extends State<UserHomePage> {
   @override
   Widget build(BuildContext context) {
 
-    int totalItems =
-    cartItems.fold(
-        0,
-            (sum, item) =>
-        sum + (item["qty"] as int));
+    int totalItems = cartItems.fold(
+        0, (sum, item) => sum + (item["qty"] as int));
 
-    int totalPrice =
-    cartItems.fold(
+    int totalPrice = cartItems.fold(
         0,
-            (sum, item) =>
-        sum +
-            (item["price"] as int) *
-                (item["qty"] as int));
+        (sum, item) =>
+            sum + (item["price"] as int) * (item["qty"] as int));
 
     return Scaffold(
 
@@ -101,49 +86,39 @@ class _UserHomePageState extends State<UserHomePage> {
           IconButton(
             icon: Icon(Icons.history),
             onPressed: () {
-
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) =>
-                      HistoryPage(widget.userId),
+                  builder: (context) => HistoryPage(widget.userId),
                 ),
               );
-
             },
           ),
 
           IconButton(
             icon: Icon(Icons.logout),
             onPressed: () {
-
               showDialog(
                 context: context,
                 builder: (_) => AlertDialog(
-
                   title: Text("Logout"),
-
                   actions: [
-
                     TextButton(
                       child: Text("Cancel"),
-                      onPressed: (){
+                      onPressed: () {
                         Navigator.pop(context);
                       },
                     ),
-
                     TextButton(
                       child: Text("Logout"),
-                      onPressed: (){
+                      onPressed: () {
                         Navigator.pop(context);
                         Navigator.pop(context);
                       },
                     )
-
                   ],
                 ),
               );
-
             },
           ),
 
@@ -169,17 +144,13 @@ class _UserHomePageState extends State<UserHomePage> {
 
               title: Text(
                 item["name"],
-                style: TextStyle(
-                    fontWeight: FontWeight.bold),
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
 
               subtitle: Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-
                   Text("₹ ${item["price"]}"),
-
                   Text(
                     "Available: ${item["quantity"]}",
                     style: TextStyle(
@@ -187,7 +158,6 @@ class _UserHomePageState extends State<UserHomePage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                 ],
               ),
 
@@ -198,15 +168,11 @@ class _UserHomePageState extends State<UserHomePage> {
                   IconButton(
                     icon: Icon(Icons.remove),
                     onPressed: () {
-
                       if (qty > 0) {
-
                         setState(() {
                           cartQty[index] = qty - 1;
                         });
-
                       }
-
                     },
                   ),
 
@@ -215,15 +181,11 @@ class _UserHomePageState extends State<UserHomePage> {
                   IconButton(
                     icon: Icon(Icons.add),
                     onPressed: () {
-
                       if (qty < item["quantity"]) {
-
                         setState(() {
                           cartQty[index] = qty + 1;
                         });
-
                       }
-
                     },
                   ),
 
@@ -232,7 +194,6 @@ class _UserHomePageState extends State<UserHomePage> {
 
             ),
           );
-
         },
       ),
 
@@ -241,120 +202,105 @@ class _UserHomePageState extends State<UserHomePage> {
       bottomNavigationBar: cartItems.isNotEmpty
           ? Container(
 
-        padding: EdgeInsets.all(15),
-        color: Colors.green,
+              padding: EdgeInsets.all(15),
+              color: Colors.green,
 
-        child: InkWell(
+              child: InkWell(
 
-          onTap: () {
+                onTap: () {
 
-            showDialog(
+                  showDialog(
 
-              context: context,
+                    context: context,
 
-              builder: (_) => AlertDialog(
+                    builder: (_) => AlertDialog(
 
-                title: Text("Confirm Payment"),
+                      title: Text("Confirm Payment"),
+                      content: Text("Total Amount: ₹$totalPrice"),
 
-                content: Text(
-                    "Total Amount: ₹$totalPrice"),
+                      actions: [
 
-                actions: [
+                        TextButton(
 
-                  TextButton(
+                          child: Text("Pay"),
 
-                    child: Text("Pay"),
+                          onPressed: () async {
 
-                    onPressed: () async {
+                            Navigator.pop(context);
 
-                      Navigator.pop(context);
+                            List<String> items = [];
 
-                      List<String> items = [];
+                            cartItems.forEach((item) {
+                              items.add(
+                                  "${item["name"]} x ${item["qty"]}");
+                            });
 
-                      cartItems.forEach((item) {
+                            String itemsString = items.join(", ");
 
-                        items.add(
-                            "${item["name"]} x ${item["qty"]}");
+                            // ── STEP 1: Place order in Django ──
+                            final order = await placeOrder(
+                              widget.userId,
+                              itemsString,
+                              totalPrice,
+                            );
 
-                      });
+                            // ── STEP 2: Open Razorpay ──
+                            if (order != null && order['id'] != null) {
+                              final paymentService = PaymentService();
+                              await paymentService.startPayment(
+                                amount: totalPrice.toDouble(),
+                                orderId: order['id'],
+                                userName: "User",
+                                context: context,
+                              );
+                              paymentService.dispose();
+                            }
 
-                      String itemsString =
-                      items.join(", ");
+                            cartQty.clear();
+                            loadMenu();
 
-                      await placeOrder(
-                        widget.userId,
-                        itemsString,
-                        totalPrice,
-                      );
+                          },
 
-                      cartQty.clear();
-                      loadMenu();
+                        )
 
-                      showDialog(
-                        context: context,
-                        builder: (_) => AlertDialog(
-                          title: Text("Order Placed"),
-                          content: Text("Order Successful"),
-                          actions: [
+                      ],
 
-                            TextButton(
-                              onPressed: (){
-                                Navigator.pop(context);
-                              },
-                              child: Text("OK"),
-                            )
+                    ),
 
-                          ],
-                        ),
-                      );
+                  );
 
-                    },
+                },
 
-                  )
+                child: Row(
 
-                ],
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
 
-              ),
+                  children: [
 
-            );
+                    Text(
+                      "$totalItems Items",
+                      style: TextStyle(color: Colors.white, fontSize: 16),
+                    ),
 
-          },
+                    Text(
+                      "Pay ₹$totalPrice",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
 
-          child: Row(
+                  ],
 
-            mainAxisAlignment:
-            MainAxisAlignment.spaceBetween,
-
-            children: [
-
-              Text(
-                "$totalItems Items",
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16),
-              ),
-
-              Text(
-                "Pay ₹$totalPrice",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
                 ),
+
               ),
 
-            ],
-
-          ),
-
-        ),
-
-      )
-
+            )
           : null,
 
     );
 
   }
-
 }

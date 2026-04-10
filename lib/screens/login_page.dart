@@ -28,61 +28,40 @@ class _LoginPageState extends State<LoginPage> {
 
   if (response != null) {
 
-    // LOGIN SUCCESS
-    if(response["success"] == true){
+    String role = response["role"];
 
-      String role = response["role"];
+    if (role == "User") {
 
-      if (role == "User") {
-
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) =>
-                UserHomePage(response["id"]),
-          ),
-        );
-
-      }
-
-      else if (role == "Staff") {
-
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) =>
-                StaffHomePage(),
-          ),
-        );
-
-      }
-
-      else if (role == "Admin") {
-
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) =>
-                AdminHomePage(),
-          ),
-        );
-
-      }
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) =>
+              UserHomePage(response["id"]),
+        ),
+      );
 
     }
 
-    // LOGIN FAILED
-    else {
+    else if (role == "Staff") {
 
-      ScaffoldMessenger.of(context).showSnackBar(
-
-        SnackBar(
-          content: Text(
-            response["message"] ?? "Invalid Credentials"
-          ),
-          backgroundColor: Colors.red,
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) =>
+              StaffHomePage(),
         ),
+      );
 
+    }
+
+    else if (role == "Admin") {
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) =>
+              AdminHomePage(),
+        ),
       );
 
     }
@@ -90,6 +69,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
 }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(

@@ -249,9 +249,9 @@ def place_order(request):
             pass
 
     return Response({
-        "message": "Order placed"
+        "message": "Order placed",
+        "id": order.id
     })
-
 
 # ---------------- GET ORDERS ----------------
 
@@ -435,3 +435,79 @@ def delete_staff(request, id):
     return Response({
         "message": "Staff deleted"
     })
+
+    # ---------------- CREATE RAZORPAY ORDER ----------------
+
+@api_view(['POST'])
+def create_razorpay_order(request):
+
+    import razorpay
+    from django.conf import settings
+
+    amount = request.data.get("amount")       # e.g. 250.00
+    order_id = request.data.get("order_id")   # your Django order ID
+
+    client = razorpay.Client(
+        auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET)
+    )
+
+    amount_paise = int(float(amount) * 100)   # Razorpay needs paise
+
+    razorpay_order = client.order.create({
+        "amount": amount_paise,
+        "currency": "INR",
+        "receipt": f"order_{order_id}",
+        "payment_capture": 1
+    })
+
+    return Response({
+        "razorpay_order_id": razorpay_order['id'],
+        "amount": amount_paise,
+        "currency": "INR",
+        "key_id": settings.RAZORPAY_KEY_ID,
+    })
+
+
+# ---------------- VERIFY PAYMENT ----------------
+
+@api_view(['POST'])
+def verify_payment(request):
+
+    import razorpay
+    import hmac
+    import hashlib
+    from django.conf import settings
+
+    razorpay_order_id   = request.data.get("razorpay_order_id")
+    razorpay_payment_id = request.data.get("razorpay_payment_id")
+    razorpay_signature  = request.data.get("razorpay_signature")
+    order_id            = request.data.get("order_id")
+
+    # Verify signature
+    body = f"{razorpay_order_id}|{razorpay_payment_id}"
+
+    expected_signature = hmac.new(
+        settings.RAZORPAY_KEY_SECRET.encode(),
+        body.encode(),
+        hashlib.sha256
+    ).hexdigest()
+
+    if expected_signature == razorpay_signature:
+
+        # Mark order as paid
+        order = Order.objects.get(id=order_id)
+        order.payment_status = "paid"
+        order.razorpay_payment_id = razorpay_payment_id
+        order.save()
+
+        return Response({
+            "success": True,
+            "message": "Payment verified"
+        })
+
+    else:
+
+        return Response({
+            "success": False,
+            "message": "Invalid signature"
+        }, status=400)

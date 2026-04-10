@@ -1,18 +1,34 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import 'payment_service.dart';  // ← ADD THIS
 
 class CartPage extends StatefulWidget {
 
   final List<Map<String, dynamic>> cartItems;
   final int userId;
+  final String userName;  // ← ADD THIS
 
-  CartPage(this.cartItems, this.userId);
+  CartPage(this.cartItems, this.userId, this.userName);  // ← ADD userName
 
   @override
   State<CartPage> createState() => _CartPageState();
 }
 
 class _CartPageState extends State<CartPage> {
+
+  late PaymentService _paymentService;  // ← ADD THIS
+
+  @override
+  void initState() {
+    super.initState();
+    _paymentService = PaymentService();  // ← ADD THIS
+  }
+
+  @override
+  void dispose() {
+    _paymentService.dispose();  // ← ADD THIS
+    super.dispose();
+  }
 
   int getTotal() {
     int total = 0;
@@ -23,15 +39,10 @@ class _CartPageState extends State<CartPage> {
   }
 
   String getItemsString() {
-
     List<String> items = [];
-
     for (var item in widget.cartItems) {
-      items.add(
-        "${item["name"]} x ${item["qty"]}"
-      );
+      items.add("${item["name"]} x ${item["qty"]}");
     }
-
     return items.join(", ");
   }
 
@@ -49,19 +60,15 @@ class _CartPageState extends State<CartPage> {
           : ListView.builder(
               itemCount: widget.cartItems.length,
               itemBuilder: (context, index) {
-
                 return ListTile(
                   title: Text(widget.cartItems[index]["name"]),
-
                   subtitle: Text(
                     "₹${widget.cartItems[index]["price"]} x ${widget.cartItems[index]["qty"]}",
                   ),
-
                   trailing: Text(
                     "₹${widget.cartItems[index]["price"] * widget.cartItems[index]["qty"]}",
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
-
                 );
               },
             ),
@@ -73,17 +80,19 @@ class _CartPageState extends State<CartPage> {
               child: InkWell(
                 onTap: () async {
 
-                  await placeOrder(
+                  // ── STEP 1: Place order in Django first ──
+                  final order = await placeOrder(
                     widget.userId,
                     getItemsString(),
-                    getTotal()
+                    getTotal(),
                   );
 
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text("Payment Successful! Order Placed"),
-                      duration: Duration(seconds: 2),
-                    ),
+                  // ── STEP 2: Open Razorpay payment ──
+                  await _paymentService.startPayment(
+                    amount: getTotal().toDouble(),
+                    orderId: order['id'],       // Django order ID
+                    userName: widget.userName,
+                    context: context,
                   );
 
                   Future.delayed(Duration(seconds: 2), () {
@@ -107,7 +116,6 @@ class _CartPageState extends State<CartPage> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-
                         Text(
                           "TOTAL",
                           style: TextStyle(color: Colors.white70),
@@ -125,9 +133,7 @@ class _CartPageState extends State<CartPage> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-
                         SizedBox(width: 5),
-
                         Icon(Icons.arrow_forward_ios, color: Colors.white),
                       ],
                     ),
@@ -137,7 +143,6 @@ class _CartPageState extends State<CartPage> {
               ),
             )
           : null,
-
     );
   }
 }

@@ -27,6 +27,8 @@ path('orders/place/', views.place_order),
 path('orders/user/<int:user_id>/', views.user_orders),
 path('orders/update/<int:pk>/', views.update_order_status),
 path('orders/delete/<int:pk>/', views.delete_order),
+path('orders/create-razorpay-order/', views.create_razorpay_order),  
+path('orders/verify-payment/', views.verify_payment),
 
 # Staff Summary
 path('orders/today/', views.today_summary),
